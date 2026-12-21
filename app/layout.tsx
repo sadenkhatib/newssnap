@@ -1,5 +1,19 @@
 import type { Metadata } from "next";
+import { Bricolage_Grotesque, Newsreader } from "next/font/google";
 import "./globals.css";
+
+const display = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage",
+  display: "swap"
+});
+
+const reading = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-newsreader",
+  display: "swap",
+  style: ["normal", "italic"]
+});
 
 export const metadata: Metadata = {
   title: "NewsSnap",
@@ -13,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${reading.variable}`}>
       <body>{children}</body>
     </html>
   );
