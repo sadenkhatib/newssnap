@@ -40,63 +40,69 @@ const FOLLOW_UP_SUGGESTIONS = [
   "Explain this simply"
 ];
 
-const SENTIMENT_STYLES: Record<Sentiment, string> = {
-  positive: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  neutral: "border-amber-200 bg-amber-50 text-amber-700",
-  negative: "border-rose-200 bg-rose-50 text-rose-700"
+const SENTIMENT_STYLES: Record<Sentiment, { dot: string; label: string }> = {
+  positive: { dot: "bg-emerald-500", label: "Mostly positive coverage" },
+  neutral: { dot: "bg-amber-400", label: "Neutral coverage" },
+  negative: { dot: "bg-rose-500", label: "Mostly negative coverage" }
 };
 
-const CONSENSUS_STYLES: Record<SummaryPayload["consensusLevel"], string> = {
-  aligned: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  mixed: "border-amber-200 bg-amber-50 text-amber-700",
-  divergent: "border-rose-200 bg-rose-50 text-rose-700"
+const CONSENSUS_STYLES: Record<
+  SummaryPayload["consensusLevel"],
+  { bar: string; label: string }
+> = {
+  aligned: { bar: "bg-emerald-500", label: "Sources largely agree" },
+  mixed: { bar: "bg-amber-400", label: "Sources partly agree" },
+  divergent: { bar: "bg-rose-500", label: "Sources disagree" }
 };
 
-function MetricTile({
-  eyebrow,
-  value
+function formatDate(value: string, options: Intl.DateTimeFormatOptions) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-US", options);
+}
+
+function Chip({
+  children,
+  onClick,
+  tone = "light"
 }: {
-  eyebrow: string;
-  value: string;
+  children: React.ReactNode;
+  onClick: () => void;
+  tone?: "light" | "dark";
 }) {
+  const styles =
+    tone === "dark"
+      ? "border-white/20 text-white/85 hover:border-marker hover:bg-marker hover:text-ink"
+      : "border-line bg-white text-ink hover:border-ink hover:bg-ink hover:text-white";
+
   return (
-    <div className="paper-panel rounded-[1.2rem] px-4 py-4">
-      <p className="sans text-[0.6rem] uppercase tracking-[0.24em] text-stone-500">
-        {eyebrow}
-      </p>
-      <p className="mt-2 text-lg text-stone-900">{value}</p>
-    </div>
+    <button
+      className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${styles}`}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
   );
 }
 
-function ArticleVisual({
-  imageUrl,
-  title
-}: {
-  imageUrl: string | null;
-  title: string;
-}) {
+function ArticleThumb({ imageUrl, source }: { imageUrl: string | null; source: string }) {
   if (imageUrl) {
     return (
-      <div className="overflow-hidden rounded-[1.35rem] border border-stone-200 bg-stone-100">
-        <img
-          alt={title}
-          className="h-44 w-full object-cover"
-          loading="lazy"
-          src={imageUrl}
-        />
-      </div>
+      <img
+        alt=""
+        className="h-24 w-32 shrink-0 rounded-xl bg-line object-cover sm:h-28 sm:w-40"
+        loading="lazy"
+        onError={(event) => {
+          event.currentTarget.style.visibility = "hidden";
+        }}
+        src={imageUrl}
+      />
     );
   }
 
   return (
-    <div className="flex h-44 items-end overflow-hidden rounded-[1.35rem] border border-stone-200 bg-[radial-gradient(circle_at_top,_rgba(224,102,74,0.20),_transparent_34%),linear-gradient(135deg,_rgba(255,249,242,1),_rgba(245,231,216,1))] p-5">
-      <div>
-        <p className="sans text-[0.68rem] uppercase tracking-[0.26em] text-amber-900/65">
-          Source Visual
-        </p>
-        <p className="mt-3 max-w-xs text-lg leading-7 text-stone-900">{title}</p>
-      </div>
+    <div className="flex h-24 w-32 shrink-0 items-center justify-center rounded-xl bg-ink px-3 text-center text-sm font-semibold leading-tight text-marker sm:h-28 sm:w-40">
+      {source}
     </div>
   );
 }
@@ -327,138 +333,134 @@ export default function Home() {
     await submitFollowUp(followUpQuestion);
   }
 
+  const hasResults = articles.length > 0;
+
   return (
-    <main className="news-shell min-h-screen px-4 py-6 text-stone-900 sm:px-6 lg:px-8">
-      <div className="floating-orb left-[-2rem] top-14 h-28 w-28 bg-orange-300/30" />
-      <div className="floating-orb orb-2 right-8 top-32 h-36 w-36 bg-amber-300/25" />
+    <main className="min-h-screen pb-20">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
+        <a className="flex items-center gap-2 text-lg font-bold tracking-tight" href="/">
+          <span aria-hidden className="inline-block h-4 w-4 rotate-12 rounded-[4px] bg-marker ring-2 ring-ink" />
+          NewsSnap
+        </a>
+        {recentSearches.length > 0 ? (
+          <button
+            className="text-sm text-slate underline-offset-4 hover:text-ink hover:underline"
+            onClick={clearRecentSearches}
+            type="button"
+          >
+            Clear history
+          </button>
+        ) : null}
+      </header>
 
-      <div className="mx-auto flex max-w-7xl flex-col gap-5">
-        <section className="glass-panel hero-glow overflow-hidden rounded-[2.2rem] p-6 sm:p-8">
-          <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-            <div>
-              <p className="sans editorial-kicker text-[0.7rem] uppercase">
-                Newsroom Brief
-              </p>
-              <h1 className="mt-4 max-w-4xl text-4xl leading-tight text-stone-950 sm:text-5xl">
-                A calmer way to follow fast-moving stories.
-              </h1>
-              <p className="mt-5 max-w-2xl text-base leading-8 text-stone-600">
-                Search any topic, pull the freshest coverage, and turn the noise into
-                a clear briefing with the mood, the key shifts, and the reasons it matters.
-              </p>
-
-              <form className="mt-8 flex flex-col gap-3 sm:flex-row" onSubmit={handleSearch}>
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <section className="pt-8 pb-10 sm:pt-14">
+          <form onSubmit={handleSearch}>
+            <h1 className="text-[clamp(2.4rem,7vw,5.25rem)] font-semibold leading-[1.02] tracking-[-0.035em]">
+              <label htmlFor="topic">Catch me up on</label>
+              <span className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end">
                 <input
-                  aria-label="News topic"
-                  className="sans flex-1 rounded-[1.2rem] border border-stone-200 bg-white/90 px-5 py-4 text-base text-stone-800 outline-none placeholder:text-stone-400 focus:border-orange-400"
+                  autoComplete="off"
+                  className="blank-input min-w-0 flex-1 pb-1 font-semibold tracking-[-0.035em] text-cobalt"
+                  id="topic"
                   onChange={(event) => setTopic(event.target.value)}
-                  placeholder="Search a company, country, trend, or event..."
+                  placeholder="anything"
                   value={topic}
                 />
                 <button
-                  className="sans soft-pulse rounded-[1.2rem] bg-[#a0412f] px-6 py-4 text-sm font-semibold uppercase tracking-[0.18em] text-white transition hover:bg-[#8d3829] disabled:cursor-not-allowed disabled:bg-[#c98b7f]"
+                  className="shrink-0 self-start rounded-full bg-cobalt px-7 py-4 text-base font-semibold tracking-normal text-white transition-colors hover:bg-cobalt-deep disabled:cursor-not-allowed disabled:bg-slate sm:mb-2 sm:self-auto"
                   disabled={isLoading}
                   type="submit"
                 >
-                  {isLoading ? "Briefing..." : "Build Brief"}
+                  {isLoading ? "Reading the news…" : "Build brief"}
                 </button>
-              </form>
+              </span>
+            </h1>
+          </form>
 
-              {error ? (
-                <div className="sans mt-4 rounded-[1.1rem] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                  {error}
-                </div>
+          {isLoading ? (
+            <div className="loading-bar mt-6 rounded-full" role="status" aria-label="Building your brief" />
+          ) : (
+            <p className="mt-6 max-w-xl font-reading text-xl leading-relaxed text-slate">
+              Type a company, country, or story. NewsSnap reads the latest coverage and
+              tells you what happened, where sources agree, and why it matters.
+            </p>
+          )}
+
+          {error ? (
+            <p className="mt-5 inline-block rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {error}
+            </p>
+          ) : null}
+
+          {trendingTopics.length > 0 || recentSearches.length > 0 ? (
+            <div className="mt-10 grid gap-6 sm:grid-cols-[auto_1fr] sm:gap-x-6 sm:gap-y-4">
+              {trendingTopics.length > 0 ? (
+                <>
+                  <p className="pt-2 text-sm font-medium text-slate">Trending now</p>
+                  <div className="flex flex-wrap gap-2">
+                    {trendingTopics.map((quickTopic) => (
+                      <Chip key={quickTopic} onClick={() => void runSearch(quickTopic)}>
+                        {quickTopic}
+                      </Chip>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {recentSearches.length > 0 ? (
+                <>
+                  <p className="pt-2 text-sm font-medium text-slate">You searched</p>
+                  <div className="flex flex-wrap gap-2">
+                    {recentSearches.map((search) => (
+                      <Chip key={search} onClick={() => void runSearch(search)}>
+                        {search}
+                      </Chip>
+                    ))}
+                  </div>
+                </>
               ) : null}
             </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
-              <MetricTile
-                eyebrow="Avg Relevance"
-                value={articles.length ? `${insightValues.averageRelevance}/10` : "Waiting"}
-              />
-              <MetricTile
-                eyebrow="Sources"
-                value={articles.length ? `${insightValues.uniqueSources}` : "0"}
-              />
-              <MetricTile
-                eyebrow="Latest Match"
-                value={articles.length ? insightValues.newestArticle : "None"}
-              />
-              <MetricTile eyebrow="Sentiment" value={summary ? summary.sentiment : "Pending"} />
-            </div>
-          </div>
+          ) : null}
         </section>
 
-        {trendingTopics.length > 0 ? (
-          <section className="glass-panel rounded-[1.8rem] px-5 py-4 sm:px-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                  Trending Radar
-                </p>
-                <h3 className="mt-2 text-2xl text-stone-950">
-                  Live topics worth exploring right now
-                </h3>
-              </div>
-              <p className="sans text-sm text-stone-500">
-                A quick scan of the day’s active conversations
-              </p>
-            </div>
-
-            <div className="trend-cloud mt-4">
-              {trendingTopics.map((quickTopic, index) => (
-                <button
-                  className={`trend-node node-${(index % 3) + 1} sans rounded-[1.15rem] border border-stone-200 bg-white/90 px-4 py-2.5 text-sm font-medium text-stone-700 shadow-[0_10px_24px_rgba(115,149,194,0.12)] transition hover:-translate-y-1 hover:border-orange-300 hover:bg-orange-50 hover:text-[#8d3829]`}
-                  key={quickTopic}
-                  onClick={() => void runSearch(quickTopic)}
-                  type="button"
-                >
-                  {quickTopic}
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {!summary && frontPageCards.length > 0 ? (
-          <section className="glass-panel rounded-[1.8rem] px-5 py-5 sm:px-6">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                  Front Page
-                </p>
-                <h3 className="mt-2 text-2xl text-stone-950">
-                  A visual pulse before you search
-                </h3>
-              </div>
-              <p className="sans text-sm text-stone-500">
-                Fresh top-headline imagery to set the tone
-              </p>
-            </div>
-
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
+        {!summary && !isLoading && frontPageCards.length > 0 ? (
+          <section className="border-t-2 border-ink pt-6">
+            <h2 className="text-2xl font-semibold tracking-tight">On the front page</h2>
+            <div className="mt-6 grid gap-6 md:grid-cols-[1.5fr_1fr] md:grid-rows-2">
               {frontPageCards.map((card, index) => (
                 <a
-                  className={`card-lift group overflow-hidden rounded-[1.5rem] border border-stone-200 bg-white reveal-up delay-${Math.min(index + 1, 3)}`}
+                  className={`group flex gap-4 ${
+                    index === 0 ? "flex-col md:row-span-2" : "flex-row md:items-start"
+                  }`}
                   href={card.url}
                   key={card.url}
                   rel="noreferrer"
                   target="_blank"
                 >
-                  <div className="relative h-52 overflow-hidden">
+                  <div
+                    className={`overflow-hidden rounded-2xl bg-line ${
+                      index === 0 ? "aspect-[16/10] w-full" : "h-28 w-36 shrink-0 sm:h-32 sm:w-44"
+                    }`}
+                  >
                     <img
-                      alt={card.title}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
+                      alt=""
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                       loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.style.visibility = "hidden";
+                      }}
                       src={card.imageUrl}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/10 to-transparent" />
-                    <div className="absolute bottom-0 left-0 right-0 p-4">
-                      <p className="sans text-[0.68rem] uppercase tracking-[0.24em] text-orange-200/75">
-                        {card.source}
-                      </p>
-                      <p className="mt-2 text-lg leading-7 text-white">{card.title}</p>
-                    </div>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate">{card.source}</p>
+                    <p
+                      className={`mt-1 font-semibold leading-snug tracking-tight group-hover:underline group-hover:decoration-marker group-hover:decoration-4 group-hover:underline-offset-4 ${
+                        index === 0 ? "text-3xl" : "text-lg"
+                      }`}
+                    >
+                      {card.title}
+                    </p>
                   </div>
                 </a>
               ))}
@@ -466,270 +468,180 @@ export default function Home() {
           </section>
         ) : null}
 
-        {recentSearches.length > 0 ? (
-          <section className="glass-panel rounded-[1.8rem] px-5 py-4 sm:px-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                Recent Desk
-              </p>
-              <div className="flex items-center gap-4">
-                <p className="sans text-sm text-stone-500">Your latest briefings stay close</p>
-                <button
-                  className="sans text-xs uppercase tracking-[0.22em] text-[#a0412f] transition hover:text-[#8d3829]"
-                  onClick={clearRecentSearches}
-                  type="button"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-3">
-              {recentSearches.map((search) => (
-                <button
-                  className="sans rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-[#8d3829]"
-                  key={search}
-                  onClick={() => void runSearch(search)}
-                  type="button"
-                >
-                  {search}
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
         {isLoading ? (
-          <section className="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
-            <div className="paper-panel rounded-[1.8rem] p-8">
-              <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                Building Your Briefing
-              </p>
-              <div className="mt-6 space-y-4">
-                <div className="h-4 w-2/3 animate-pulse rounded-full bg-stone-200" />
-                <div className="h-4 w-full animate-pulse rounded-full bg-stone-200" />
-                <div className="h-4 w-5/6 animate-pulse rounded-full bg-stone-200" />
-                <div className="h-4 w-3/4 animate-pulse rounded-full bg-stone-200" />
-              </div>
+          <section aria-hidden className="grid gap-8 border-t-2 border-ink pt-8 lg:grid-cols-[1.5fr_1fr]">
+            <div className="space-y-4">
+              <div className="h-10 w-1/2 animate-pulse rounded-lg bg-line" />
+              <div className="h-4 w-full animate-pulse rounded bg-line" />
+              <div className="h-4 w-11/12 animate-pulse rounded bg-line" />
+              <div className="h-4 w-4/5 animate-pulse rounded bg-line" />
             </div>
-            <div className="paper-panel rounded-[1.8rem] p-8">
-              <div className="h-6 w-28 animate-pulse rounded-full bg-stone-200" />
-              <div className="mt-6 space-y-4">
-                <div className="h-4 w-full animate-pulse rounded-full bg-stone-200" />
-                <div className="h-4 w-4/5 animate-pulse rounded-full bg-stone-200" />
-                <div className="h-4 w-5/6 animate-pulse rounded-full bg-stone-200" />
-              </div>
-            </div>
+            <div className="h-56 animate-pulse rounded-3xl bg-line" />
           </section>
         ) : null}
 
         {summary ? (
-          <section className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
-            <article className="paper-panel reveal-up rounded-[1.9rem] p-8">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                    Lead Brief
-                  </p>
-                  <h2 className="mt-3 text-3xl text-stone-900">{searchedTopic}</h2>
-                </div>
-                <span
-                  className={`sans inline-flex rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] ${SENTIMENT_STYLES[summary.sentiment]}`}
-                >
-                  {summary.sentiment}
-                </span>
-              </div>
-
-              <p className="mt-6 max-w-3xl text-lg leading-9 text-stone-700">
-                {summary.overview}
+          <section className="border-t-2 border-ink pt-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <h2 className="text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.03em]">
+                {searchedTopic}
+              </h2>
+              <p className="flex items-center gap-2 text-sm font-medium text-slate">
+                <span className={`h-2.5 w-2.5 rounded-full ${SENTIMENT_STYLES[summary.sentiment].dot}`} />
+                {SENTIMENT_STYLES[summary.sentiment].label}
               </p>
+            </div>
+            <p className="mt-3 text-sm text-slate">
+              Based on {articles.length} {articles.length === 1 ? "article" : "articles"} from{" "}
+              {insightValues.uniqueSources}{" "}
+              {insightValues.uniqueSources === 1 ? "source" : "sources"}, newest from{" "}
+              {insightValues.newestArticle}. Average relevance {insightValues.averageRelevance}/10.
+            </p>
 
-              <div className="mt-8 grid gap-4 md:grid-cols-2">
-                <div className="rounded-[1.6rem] border border-stone-200 bg-stone-50/90 p-5 reveal-up delay-1">
-                  <p className="sans text-[0.68rem] uppercase tracking-[0.26em] text-stone-500">
-                    Why It Matters
-                  </p>
-                  <p className="mt-3 text-sm leading-7 text-stone-600">
-                    {summary.whyItMatters}
-                  </p>
-                </div>
-                <div className="rounded-[1.6rem] border border-stone-200 bg-stone-50/90 p-5 reveal-up delay-2">
-                  <p className="sans text-[0.68rem] uppercase tracking-[0.26em] text-stone-500">
-                    Coverage Angle
-                  </p>
-                  <p className="mt-3 text-sm leading-7 text-stone-600">
-                    {summary.coverageAngle}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-8 rounded-[1.6rem] border border-stone-200 bg-stone-50/90 p-5 reveal-up delay-3">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="sans text-[0.68rem] uppercase tracking-[0.26em] text-stone-500">
-                    Source Consensus
-                  </p>
-                  <span
-                    className={`sans inline-flex rounded-full border px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] ${CONSENSUS_STYLES[summary.consensusLevel]}`}
-                  >
-                    {summary.consensusLevel}
-                  </span>
-                </div>
-                <p className="mt-3 text-sm leading-7 text-stone-700">
-                  {summary.consensusNote}
+            <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
+              <article>
+                <p className="font-reading text-[1.4rem] leading-[1.6] text-ink first-letter:float-left first-letter:mr-2 first-letter:font-display first-letter:text-[4.2rem] first-letter:font-bold first-letter:leading-[0.85] first-letter:text-cobalt">
+                  {summary.overview}
                 </p>
-                {summary.framingDifferences.length > 0 ? (
-                  <ul className="mt-4 grid gap-3 md:grid-cols-2">
-                    {summary.framingDifferences.map((difference) => (
-                      <li
-                        className="rounded-[1.15rem] border border-stone-200 bg-white px-4 py-3 text-sm leading-7 text-stone-600"
-                        key={difference}
-                      >
-                        {difference}
+
+                <div className="mt-10 grid gap-8 sm:grid-cols-2">
+                  <div>
+                    <h3 className="text-lg font-semibold">Why it matters</h3>
+                    <p className="mt-2 font-reading text-lg leading-relaxed text-slate">
+                      {summary.whyItMatters}
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold">How it’s being covered</h3>
+                    <p className="mt-2 font-reading text-lg leading-relaxed text-slate">
+                      {summary.coverageAngle}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-10 rounded-2xl bg-white p-6 ring-1 ring-line">
+                  <div className="flex items-center gap-3">
+                    <span className={`h-6 w-1.5 rounded-full ${CONSENSUS_STYLES[summary.consensusLevel].bar}`} />
+                    <h3 className="text-lg font-semibold">
+                      {CONSENSUS_STYLES[summary.consensusLevel].label}
+                    </h3>
+                  </div>
+                  <p className="mt-3 font-reading text-lg leading-relaxed text-slate">
+                    {summary.consensusNote}
+                  </p>
+                  {summary.framingDifferences.length > 0 ? (
+                    <ul className="mt-4 space-y-2 border-t border-line pt-4">
+                      {summary.framingDifferences.map((difference) => (
+                        <li className="flex gap-3 text-[0.95rem] leading-relaxed text-ink" key={difference}>
+                          <span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink" />
+                          {difference}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </article>
+
+              <aside className="flex flex-col gap-6">
+                <div className="rounded-3xl bg-white p-7 ring-1 ring-line">
+                  <h3 className="text-xl font-semibold tracking-tight">Key points</h3>
+                  <ul className="mt-5 space-y-5">
+                    {summary.takeaways.map((takeaway) => (
+                      <li className="font-reading text-lg leading-[1.55]" key={takeaway}>
+                        <span className="marker marker-sweep">{takeaway}</span>
                       </li>
                     ))}
                   </ul>
-                ) : null}
-              </div>
-            </article>
+                </div>
 
-            <aside className="grid gap-4">
-              <div className="paper-panel reveal-up delay-1 rounded-[1.9rem] p-8">
-                <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                  Newsroom Notes
-                </p>
-                <ul className="mt-6 space-y-4">
-                  {summary.takeaways.map((takeaway, index) => (
-                    <li
-                      className={`card-lift rounded-[1.45rem] border border-stone-200 bg-stone-50/90 p-4 reveal-up delay-${Math.min(index + 2, 4)}`}
-                      key={takeaway}
-                    >
-                      <p className="sans text-[0.68rem] uppercase tracking-[0.24em] text-[#a0412f]/80">
-                        Takeaway {index + 1}
-                      </p>
-                      <p className="mt-3 text-sm leading-7 text-stone-700">{takeaway}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="paper-panel reveal-up delay-2 rounded-[1.9rem] p-8">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                      Ask More
-                    </p>
-                    <h3 className="mt-2 text-2xl text-stone-900">
-                      Follow the story further
-                    </h3>
+                <div className="rounded-3xl bg-ink p-7 text-white">
+                  <h3 className="text-xl font-semibold tracking-tight">Ask a follow-up</h3>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {FOLLOW_UP_SUGGESTIONS.map((suggestion) => (
+                      <Chip
+                        key={suggestion}
+                        onClick={() => {
+                          setFollowUpQuestion(suggestion);
+                          void submitFollowUp(suggestion);
+                        }}
+                        tone="dark"
+                      >
+                        {suggestion}
+                      </Chip>
+                    ))}
                   </div>
-                </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {FOLLOW_UP_SUGGESTIONS.map((suggestion) => (
-                    <button
-                      className="sans rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-[#8d3829]"
-                      key={suggestion}
-                      onClick={() => {
-                        setFollowUpQuestion(suggestion);
-                        void submitFollowUp(suggestion);
-                      }}
-                      type="button"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
-
-                <form className="mt-5 flex flex-col gap-3" onSubmit={handleFollowUpSubmit}>
-                  <input
-                    className="sans rounded-[1rem] border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800 outline-none placeholder:text-stone-400 focus:border-orange-400"
-                    onChange={(event) => setFollowUpQuestion(event.target.value)}
-                    placeholder="Ask a follow-up about this topic..."
-                    value={followUpQuestion}
-                  />
-                  <button
-                    className="sans rounded-[1rem] bg-[#a0412f] px-5 py-3 text-sm font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-[#8d3829] disabled:cursor-not-allowed disabled:bg-[#c98b7f]"
-                    disabled={followUpLoading || !followUpQuestion.trim()}
-                    type="submit"
+                  <form
+                    className="mt-5 flex items-center gap-2 rounded-full bg-white/10 p-1.5 pl-5 focus-within:ring-2 focus-within:ring-marker"
+                    onSubmit={handleFollowUpSubmit}
                   >
-                    {followUpLoading ? "Thinking..." : "Ask"}
-                  </button>
-                </form>
+                    <input
+                      aria-label="Follow-up question"
+                      className="min-w-0 flex-1 bg-transparent text-[0.95rem] text-white outline-none placeholder:text-white/45"
+                      onChange={(event) => setFollowUpQuestion(event.target.value)}
+                      placeholder={`Ask about ${searchedTopic}…`}
+                      value={followUpQuestion}
+                    />
+                    <button
+                      className="rounded-full bg-marker px-5 py-2.5 text-sm font-semibold text-ink transition-opacity disabled:opacity-40"
+                      disabled={followUpLoading || !followUpQuestion.trim()}
+                      type="submit"
+                    >
+                      {followUpLoading ? "Thinking…" : "Ask"}
+                    </button>
+                  </form>
 
-                {followUpError ? (
-                  <div className="sans mt-4 rounded-[1rem] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                    {followUpError}
-                  </div>
-                ) : null}
+                  {followUpError ? (
+                    <p className="mt-4 text-sm text-rose-300">{followUpError}</p>
+                  ) : null}
 
-                {followUpAnswer ? (
-                  <div className="mt-4 rounded-[1.2rem] border border-stone-200 bg-white px-4 py-4 text-sm leading-7 text-stone-700">
-                    {followUpAnswer}
-                  </div>
-                ) : null}
-              </div>
-            </aside>
+                  {followUpAnswer ? (
+                    <p className="mt-5 border-l-2 border-marker pl-4 font-reading text-lg leading-relaxed text-white/90">
+                      {followUpAnswer}
+                    </p>
+                  ) : null}
+                </div>
+              </aside>
+            </div>
           </section>
         ) : null}
 
-        {articles.length > 0 ? (
-          <section className="pb-6">
-            <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="sans text-[0.72rem] uppercase tracking-[0.3em] text-stone-500">
-                  Source Deck
-                </p>
-                <h3 className="mt-2 text-3xl text-stone-900">Coverage behind the briefing</h3>
-              </div>
-              <p className="sans text-sm text-stone-500">
-                Ranked for relevance and trimmed for duplicates
-              </p>
+        {hasResults ? (
+          <section className="mt-16">
+            <div className="flex items-baseline justify-between border-b-2 border-ink pb-3">
+              <h2 className="text-2xl font-semibold tracking-tight">Sources</h2>
+              <p className="text-sm text-slate">Most relevant first, duplicates removed</p>
             </div>
 
-            <div className="grid gap-4">
-              {articles.map((article, index) => (
-                <article
-                  className={`paper-panel card-lift rounded-[1.85rem] p-6 reveal-up delay-${(index % 4) + 1}`}
-                  key={article.url}
-                >
-                  <div className="grid gap-5 lg:grid-cols-[0.36fr_0.64fr] lg:items-start">
-                    <ArticleVisual imageUrl={article.imageUrl} title={article.title} />
-
-                    <div className="flex flex-col gap-5 lg:justify-between">
-                      <div className="sans flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.18em] text-stone-500">
-                        <span className="text-[#a0412f]/85">Story {index + 1}</span>
-                        <span>{article.source}</span>
-                        <span>
-                          {new Date(article.publishedAt).toLocaleDateString("en-US", {
-                            dateStyle: "medium"
-                          })}
-                        </span>
-                        <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-[0.65rem] text-stone-700">
-                          Relevance {article.relevanceScore}
-                        </span>
-                      </div>
-
-                      <h4 className="text-2xl leading-tight text-stone-950">
-                        {article.title}
-                      </h4>
-                      <p className="max-w-2xl text-sm leading-8 text-stone-600">
-                        {article.description}
+            <ol className="divide-y divide-line">
+              {articles.map((article) => (
+                <li key={article.url}>
+                  <a
+                    className="group flex items-start justify-between gap-6 py-6"
+                    href={article.url}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap gap-x-3 text-sm text-slate">
+                        <span className="font-semibold text-ink">{article.source}</span>
+                        <span>{formatDate(article.publishedAt, { dateStyle: "medium" })}</span>
+                        <span>Relevance {article.relevanceScore}/10</span>
                       </p>
-
-                      <div>
-                        <a
-                          className="sans inline-flex shrink-0 items-center rounded-full border border-stone-200 bg-white px-5 py-3 text-sm font-semibold uppercase tracking-[0.14em] text-[#8d3829] transition hover:border-orange-300 hover:bg-orange-50"
-                          href={article.url}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          Open Source
-                        </a>
-                      </div>
+                      <h3 className="mt-2 text-xl font-semibold leading-snug tracking-tight decoration-marker decoration-4 underline-offset-4 group-hover:underline">
+                        {article.title}
+                      </h3>
+                      {article.description ? (
+                        <p className="mt-2 max-w-2xl font-reading text-[1.05rem] leading-relaxed text-slate">
+                          {article.description}
+                        </p>
+                      ) : null}
                     </div>
-                  </div>
-                </article>
+                    <ArticleThumb imageUrl={article.imageUrl} source={article.source} />
+                  </a>
+                </li>
               ))}
-            </div>
+            </ol>
           </section>
         ) : null}
       </div>
